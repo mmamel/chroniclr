@@ -4,12 +4,8 @@ services:
     image: chroniclr:latest
     container_name: chroniclr
     restart: unless-stopped
+    # All settings, including SCHWAB_APP_SECRET, come from .env
     env_file: .env
-    environment:
-      # The app secret is read from a Docker secret, not an env var.
-      SCHWAB_APP_SECRET_FILE: /run/secrets/schwab_app_secret
-    secrets:
-      - schwab_app_secret
     volumes:
       - ./data:/data        # CSVs + tokens.json
     # Run as this uid:gid (must be able to write ./data). Defaults to 10001.
@@ -29,7 +25,3 @@ services:
       options:
         max-size: "1m"
         max-file: "3"
-
-secrets:
-  schwab_app_secret:
-    file: ./secrets/schwab_app_secret.txt

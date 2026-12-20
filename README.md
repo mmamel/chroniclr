@@ -36,13 +36,19 @@ time,open,high,low,close,volume
 
    ```bash
    cp .env.example .env
-   # edit .env: SCHWAB_APP_KEY, SCHWAB_CALLBACK_URL, TICKERS
-
-   # the app secret goes in a Docker secret file, not in .env
-   mkdir -p secrets && chmod 700 secrets
-   printf '%s' 'YOUR_APP_SECRET' > secrets/schwab_app_secret.txt
-   chmod 644 secrets/schwab_app_secret.txt   # must be readable by the container user
    ```
+
+   Edit `.env` and fill in the credentials (plain `KEY=value` lines, no quotes):
+
+   ```
+   SCHWAB_APP_KEY=...
+   SCHWAB_APP_SECRET=...
+   SCHWAB_CALLBACK_URL=https://127.0.0.1
+   TICKERS=SPY
+   ```
+
+   `.env` is git-ignored and excluded from the image. Docker loads it at run
+   time through `env_file`.
 
 3. Make `data/` writable by the container user (default uid/gid `10001`;
    override with `CHRONICLR_UID`/`CHRONICLR_GID` in your shell or `.env`).
@@ -65,6 +71,35 @@ time,open,high,low,close,volume
 
    (Why: file owners are compared as raw numbers, and a bind mount keeps the
    host's owner, so the container's uid must match the folder's owner.)
+
+### Windows (PowerShell + Docker Desktop)
+
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) with
+the WSL 2 backend and make sure it is running. Then, from the project folder in
+PowerShell, replace steps 2 and 3 above with:
+
+```powershell
+Copy-Item .env.example .env
+# edit .env in Notepad or VS Code: SCHWAB_APP_KEY, SCHWAB_APP_SECRET,
+# SCHWAB_CALLBACK_URL, TICKERS (plain KEY=value lines, no quotes)
+```
+
+* There is no `chmod` or `chown` step. Docker Desktop makes bind mounts
+  writable by the container, so `data/` needs no changes.
+* Don't set `CHRONICLR_UID`/`CHRONICLR_GID`; the defaults work.
+* If the project lives inside a WSL distro (for example `\\wsl$\Ubuntu\...`),
+  open that distro's shell and follow the Linux steps instead.
+
+The `docker compose` commands in the next section work unchanged in
+PowerShell. If you use plain `docker run` instead, `$PWD` and the line
+continuation differ (a backtick, not a backslash):
+
+```powershell
+docker build -t chroniclr .
+docker run --rm -it --env-file .env -v "${PWD}/data:/data" chroniclr auth
+docker run -d --name chroniclr --restart unless-stopped `
+  --memory 32m --cpus 0.25 --env-file .env -v "${PWD}/data:/data" chroniclr
+```
 
 ## Build and start the container
 
@@ -110,8 +145,7 @@ appends everything still within Schwab's retention window.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `SCHWAB_APP_KEY`, `SCHWAB_CALLBACK_URL` | required | Schwab app credentials |
-| `SCHWAB_APP_SECRET` or `SCHWAB_APP_SECRET_FILE` | required | App secret; compose uses the `_FILE` form (Docker secret). Any of the three Schwab settings accepts a `_FILE` variant. |
+| `SCHWAB_APP_KEY`, `SCHWAB_APP_SECRET`, `SCHWAB_CALLBACK_URL` | required | Schwab app credentials. Each also accepts a `_FILE` variant (path to a file holding the value) if you prefer Docker secrets. |
 | `TICKERS` | required | Comma-separated, e.g. `SPY,QQQ,AAPL` |
 | `DATA_DIR` | `/data` | Where CSVs live |
 | `SCHWAB_TOKEN_FILE` | `$DATA_DIR/tokens.json` | OAuth token file (mode 0600) |
@@ -145,7 +179,6 @@ cargo run -- once      # needs env vars and tokens (set DATA_DIR=./data)
   HTTPS calls to `api.schwabapi.com`.
 * Image is `FROM scratch` (no shell or OS), runs as non-root, with a read-only
   root filesystem, all capabilities dropped, `no-new-privileges`, and a PID cap.
-* The app secret is a Docker secret (`/run/secrets/schwab_app_secret`), not an
-  environment variable, so it doesn't appear in `docker inspect`.
+* `.env` is git-ignored and never copied into the image.
 * `data/tokens.json` is a credential (mode 0600); keep `data/` private.
 * Check dependencies periodically: `cargo install cargo-audit && cargo audit`.
