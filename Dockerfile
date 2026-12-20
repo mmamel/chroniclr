@@ -5,9 +5,13 @@ WORKDIR /src
 # Cache dependencies separately from our own source.
 COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs \
-    && cargo build --release --locked && rm -rf src target/release/chroniclr* target/release/deps/chroniclr*
+    && cargo build --release --locked \
+    && rm -rf src target/release/chroniclr* target/release/deps/chroniclr* target/release/.fingerprint/chroniclr-*
 COPY src ./src
-RUN cargo build --release --locked && mkdir /data
+# COPY keeps the files' original mtimes, which can be older than the dummy
+# build above; touch them so cargo can't reuse the empty `fn main() {}` binary.
+RUN find src -name '*.rs' -exec touch {} + \
+    && cargo build --release --locked && mkdir /data
 
 # ---- runtime: just the binary, non-root ----
 # TLS roots are compiled in (webpki-roots) and timezone data is embedded
