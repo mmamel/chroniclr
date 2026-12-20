@@ -1,0 +1,35 @@
+services:
+  chroniclr:
+    build: .
+    image: chroniclr:latest
+    container_name: chroniclr
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # The app secret is read from a Docker secret, not an env var.
+      SCHWAB_APP_SECRET_FILE: /run/secrets/schwab_app_secret
+    secrets:
+      - schwab_app_secret
+    volumes:
+      - ./data:/data        # CSVs + tokens.json
+    # Run as this uid:gid (must be able to write ./data). Defaults to 10001.
+    user: "${CHRONICLR_UID:-10001}:${CHRONICLR_GID:-10001}"
+    # Hardening
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Resource caps
+    mem_limit: 32m
+    memswap_limit: 32m
+    cpus: 0.25
+    pids_limit: 32
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
+
+secrets:
+  schwab_app_secret:
+    file: ./secrets/schwab_app_secret.txt

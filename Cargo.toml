@@ -1,0 +1,22 @@
+[package]
+name = "chroniclr"
+version = "0.1.0"
+edition = "2021"
+description = "Daily worker that appends Schwab 1-minute candles to per-ticker CSV files"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono-tz = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "signal", "io-std", "io-util"] }
+urlencoding = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
